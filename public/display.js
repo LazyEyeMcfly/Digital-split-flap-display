@@ -4,7 +4,8 @@
 //  Config
 // ============================================================
 const CHARS = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#-.:&\'/()';
-const NUM_ROWS  = 15;
+const ROWS_PER_PANEL = 15;            // rows on each of the two boards
+const NUM_ROWS  = ROWS_PER_PANEL * 2; // 30 total across both panels
 const HALF_MS   = 50;  // ms per half-flip; full flip = 2 × HALF_MS
 const STEP_GAP  = 0;   // ms between queued steps in a cycle (0 = back-to-back)
 
@@ -108,9 +109,14 @@ function formatRequest(req) {
 //  DOM — build the board
 // ============================================================
 function buildBoard() {
-  const container = document.getElementById('board-rows');
+  // Rows 0-14 fill the left panel, rows 15-29 the right panel.
+  // cells[]/queues[] stay globally indexed 0-29 so every other routine
+  // (updates, chaos, restore) works unchanged.
+  const panelA = document.getElementById('board-rows-a');
+  const panelB = document.getElementById('board-rows-b');
 
   for (let r = 0; r < NUM_ROWS; r++) {
+    const container = r < ROWS_PER_PANEL ? panelA : panelB;
     cells[r]  = {};
     queues[r] = {};
 
@@ -368,6 +374,26 @@ function toggleAutoChaos() {
 }
 
 // ============================================================
+//  Fit the board to the screen (two panels are wide — scale to fit TV)
+// ============================================================
+function fitToScreen() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  // Window hidden/minimised reports 0 — keep the last good scale, never go negative
+  if (vw < 100 || vh < 100) return;
+
+  const wrap = document.getElementById('board-wrap');
+  wrap.style.transform = 'none';           // measure at natural size
+  const w = wrap.offsetWidth;
+  const h = wrap.offsetHeight;
+  if (!w || !h) return;
+
+  const margin = 24; // breathing room around the frame
+  const scale  = Math.max(0.1, Math.min((vw - margin) / w, (vh - margin) / h));
+  wrap.style.transform = `scale(${scale})`;
+}
+
+// ============================================================
 //  Clock
 // ============================================================
 function startClock() {
@@ -432,6 +458,10 @@ document.addEventListener('DOMContentLoaded', () => {
   buildBoard();
   startClock();
   connect();
+
+  fitToScreen();
+  setTimeout(fitToScreen, 300);              // re-fit once fonts have settled
+  window.addEventListener('resize', fitToScreen);
 
   document.getElementById('btn-chaos').addEventListener('click', triggerChaos);
   document.getElementById('btn-auto').addEventListener('click', toggleAutoChaos);
